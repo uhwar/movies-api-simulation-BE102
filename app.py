@@ -72,7 +72,7 @@ def get_movie():
     else:
         result = [m for m in movies if m["director"] == director]
 
-    return jsonify(result)
+    return jsonify(result), 200
 
 @app.route("/movies/<int:movie_id>", methods=["GET"])
 def get_movie_by_id(movie_id):
@@ -85,7 +85,62 @@ def get_movie_by_id(movie_id):
         }), 404
 
     return jsonify(movie)
+@app.route("/movies/<int:movie_id>", methods=["PUT"])
+def update_movie(movie_id):
+    # find target
+    movie = next((m for m in movies if m["id"] == movie_id), None)
+    if movie is None:
+        return jsonify({
+            "error": "not_found",
+            "message": "Movie not found."
+        }), 404
 
+    data = request.get_json()
+
+    title = data.get("title")
+    if not isinstance(title, str) or not title.strip():
+        return jsonify({
+            "error": "validation_error",
+            "message": "Title is required."
+        }), 400
+
+    director = data.get("director")
+    if not isinstance(director, str) or not director.strip():
+        return jsonify({
+            "error": "validation_error",
+            "message": "Director is required."
+        }), 400
+
+    year = data.get("year")
+    current_year = datetime.now().year
+    if not isinstance(year, int) or year < 1888 or year > current_year:
+        return jsonify({
+            "error": "validation_error",
+            "message": f"Year must be between 1888 and {current_year}."
+        }), 400
+
+    watched = data.get("watched")
+    if not isinstance(watched, bool):
+        return jsonify({
+            "error": "validation_error",
+            "message": "Watched must be true or false."
+        }), 400
+
+    # replace fields (same id)
+    movie["title"] = title
+    movie["director"] = director
+    movie["year"] = year
+    movie["watched"] = watched
+
+    return jsonify(movie), 200
+@app.route("/movies/<int:movie_id>", methods=["DELETE"])
+def delete_movie(movie_id):
+    for movie in movies:
+        if movie["id"] == movie_id:
+            movies.remove(movie)
+            return "", 204
+
+    return jsonify({"error": "not_found", "message": "Movie not found."}), 404
 @app.route("/")
 # METHOD = GET by default
 def home():
