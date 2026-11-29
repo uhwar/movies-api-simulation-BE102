@@ -2,9 +2,44 @@ from flask import Flask
 from flask import send_file
 from flask import jsonify
 from flask import request
+from flask import g
 from datetime import datetime
+import sqlite3
 
 app = Flask("movies-api")
+DB_PATH = "movies.db"
+
+with sqlite3.connect(DB_PATH) as conn:
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            movies.id,
+            movies.title,
+            movies.year,
+            movies.rating,
+            directors.name AS director_name
+        FROM movies
+        JOIN directors ON movies.director_id = directors.id
+        WHERE movies.year > 2022;
+    """)
+
+    for row in cursor:
+        print(dict(row))
+
+@app.teardown_appcontext
+def close_db(exception):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
 
 movies = [
     {
@@ -22,6 +57,11 @@ movies = [
         "watched": False,
     },
 ]
+
+@app.get("/test")
+def hello():
+    db = get_db()
+    return jsonify({"message": "test"})
 
 @app.route("/movies", methods=["POST"])
 def post_movie():
